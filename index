@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>تسجيل أعمال العدادات - مع ختم التاريخ والوقت على الصور</title>
+    <!-- مكتبات PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background: #f0f2f5;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: auto;
+            background: white;
+            border-radius: 28px;
+            padding: 20px 24px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+        }
+        h1 {
+            font-size: 1.8rem;
+            color: #1e3c72;
+            border-right: 6px solid #2a6f8f;
+            padding-right: 15px;
+            margin-top: 0;
+        }
+        label {
+            font-weight: bold;
+            display: block;
+            margin-top: 18px;
+            margin-bottom: 6px;
+            color: #1e466e;
+        }
+        input, select, textarea, button {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 16px;
+            border: 1px solid #ccd7e4;
+            font-size: 1rem;
+            transition: 0.2s;
+        }
+        button {
+            background-color: #1e6f5c;
+            color: white;
+            font-weight: bold;
+            border: none;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        button:hover {
+            background-color: #0f4e41;
+        }
+        .button-group {
+            display: flex;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .button-group button {
+            flex: 1;
+            margin-top: 0;
+        }
+        .btn-pdf {
+            background-color: #d32f2f;
+        }
+        .btn-pdf:hover {
+            background-color: #b71c1c;
+        }
+        .checkbox-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 10px;
+            margin-bottom: 10px;
+        }
+        .checkbox-group label {
+            font-weight: normal;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #f8f9fa;
+            padding: 8px 12px;
+            border-radius: 40px;
+            cursor: pointer;
+        }
+        .image-group {
+            background: #f9fafc;
+            padding: 12px 15px;
+            border-radius: 20px;
+            margin-top: 15px;
+            border: 1px solid #e2e8f0;
+        }
+        .image-preview {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .preview-img {
+            max-width: 100px;
+            max-height: 100px;
+            border-radius: 12px;
+            border: 1px solid #ccc;
+        }
+        .coord-info {
+            background: #e9f4f8;
+            padding: 12px;
+            border-radius: 20px;
+            margin: 15px 0;
+            font-size: 0.9rem;
+        }
+        .loading {
+            background: #000000aa;
+            position: fixed;
+            top:0;
+            left:0;
+            width:100%;
+            height:100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            color: white;
+            font-size: 1.4rem;
+            backdrop-filter: blur(4px);
+        }
+        .hidden {
+            display: none;
+        }
+        .small-note {
+            font-size: 0.75rem;
+            color: gray;
+            margin-top: 5px;
+        }
+        hr {
+            margin: 20px 0;
+        }
+        .task-dynamic-fields {
+            border-right: 3px solid #2a6f8f;
+            padding-right: 15px;
+            margin: 15px 0;
+        }
+        /* تنسيق ملخص PDF المخفي */
+        .pdf-summary {
+            position: fixed;
+            top: -9999px;
+            left: -9999px;
+            width: 800px;
+            background: white;
+            padding: 20px;
+            direction: rtl;
+            font-family: Arial, sans-serif;
+        }
+        .pdf-summary .pdf-image {
+            width: 378px;
+            height: 378px;
+            object-fit: cover;
+            border: 1px solid #ccc;
+            margin: 5px;
+            display: block;
+        }
+        .pdf-summary .images-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 10px;
+            justify-content: center;
+        }
+        .pdf-summary .image-card {
+            text-align: center;
+            width: 390px;
+            margin-bottom: 20px;
+        }
+        .pdf-summary .image-card strong {
+            display: block;
+            margin-bottom: 5px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>📋 تسجيل أعمال العدادات (مهام متعددة + ختم زمني على الصور)</h1>
+
+    <form id="mainForm">
+        <label>🔢 رقم العداد</label>
+        <input type="text" id="meterNumber" required placeholder="مثال: 12345678">
+
+        <label>📅 تاريخ العمل</label>
+        <input type="date" id="workDate" required>
+
+        <label>⚙️ اختر المهام (يمكن اختيار أكثر من مهمة)</label>
+        <div class="checkbox-group" id="tasksCheckboxes">
+            <label><input type="checkbox" value="استبدال عداد"> استبدال عداد</label>
+            <label><input type="checkbox" value="استبدال محبس"> استبدال محبس</label>
+            <label><input type="checkbox" value="استبدال صندوق"> استبدال صندوق</label>
+            <label><input type="checkbox" value="استبدال قائم"> استبدال قائم</label>
+            <label><input type="checkbox" value="فحص عداد"> فحص عداد</label>
+            <label><input type="checkbox" value="ترجيع عداد فحص"> ترجيع عداد فحص</label>
+            <label><input type="checkbox" value="تفعيل عداد"> تفعيل عداد</label>
+            <label><input type="checkbox" value="عكس عداد"> عكس عداد</label>
+            <label><input type="checkbox" value="تثبيت صندوق"> تثبيت صندوق</label>
+            <label><input type="checkbox" value="الاجزاء الملحقة"> الأجزاء الملحقة</label>
+        </div>
+
+        <label>👤 اسم الفنى</label>
+        <select id="technician" required>
+            <option value="">اختر الفني</option>
+            <option value="أسرار">أسرار</option>
+            <option value="على">على</option>
+            <option value="احمد">احمد</option>
+            <option value="سلمان">سلمان</option>
+        </select>
+
+        <label>🧩 الأجزاء الملحقة (اختياري)</label>
+        <input type="text" id="attachments" placeholder="وصف القطع الإضافية">
+
+        <div id="dynamicTasksContainer"></div>
+
+        <!-- الصور الثابتة -->
+        <div class="image-group">
+            <label>📸 صورة العداد (ثابتة)</label>
+            <input type="file" accept="image/*" id="meterPhoto" capture="environment">
+            <div class="image-preview" id="previewMeter"></div>
+        </div>
+        <div class="image-group">
+            <label>📦 صورة الصندوق من الداخل</label>
+            <input type="file" accept="image/*" id="boxInsidePhoto">
+            <div class="image-preview" id="previewBoxInside"></div>
+        </div>
+        <div class="image-group">
+            <label>🚪 صورة الصندوق من الخارج</label>
+            <input type="file" accept="image/*" id="boxOutsidePhoto">
+            <div class="image-preview" id="previewBoxOutside"></div>
+        </div>
+
+        <label>📍 الموقع (إحداثيات دقيقة)</label>
+        <button type="button" id="getLocationBtn">🎯 الحصول على الموقع الحالي</button>
+        <div id="locationInfo" class="coord-info">لم يتم تحديد الموقع بعد</div>
+
+        <div class="button-group">
+            <button type="submit" id="submitBtn">💾 تسجيل البيانات</button>
+            <button type="button" id="exportPdfBtn" class="btn-pdf">📄 تصدير PDF (صور 10سم)</button>
+        </div>
+    </form>
+</div>
+
+<div id="pdfSummaryContainer" class="pdf-summary"></div>
+<div id="loadingOverlay" class="loading hidden">⏳ جاري المعالجة...</div>
+
+<script>
+    // إعدادات API
+    const IMGBB_API_KEY = "80e250fa77e32dc6df4bbd54eb7af292";
+    const GOOGLE_SHEET_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbyEqRCx3q_8D3GmzrCHKRJPQpRtK19qTfPtCy-eN6dvO8lk2d2lJepCWP8p-POHNNqB/exec"; // استبدل بالرابط
+
+    let currentLat = null, currentLng = null, currentAccuracy = null;
+
+    document.getElementById('workDate').valueAsDate = new Date();
+
+    // === دالة إضافة التاريخ والوقت على الصورة ===
+    // تستقبل ملف صورة (File) وتعيد Promise<Blob> للصورة المعدلة مع ختم التاريخ والوقت
+    async function addTimestampToImage(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = function() {
+                    // إنشاء Canvas بنفس أبعاد الصورة الأصلية
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext('2d');
+                    // رسم الصورة الأصلية
+                    ctx.drawImage(img, 0, 0, img.width, img.height);
+                    
+                    // إعداد نص التاريخ والوقت (التنسيق: YYYY-MM-DD HH:MM:SS)
+                    const now = new Date();
+                    const dateTimeStr = now.toLocaleString('ar-SA', { 
+                        year: 'numeric', 
+                        month: '2-digit', 
+                        day: '2-digit',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                        hour12: false
+                    }).replace(/,/g, '');
+                    
+                    // إعدادات الخط والخلفية
+                    const fontSize = Math.max(20, Math.floor(img.width / 25));
+                    ctx.font = `${fontSize}px 'Segoe UI', Arial`;
+                    ctx.shadowBlur = 0;
+                    // قياس النص لوضع الخلفية
+                    const textWidth = ctx.measureText(dateTimeStr).width;
+                    const padding = 15;
+                    const rectX = img.width - textWidth - padding - 10;
+                    const rectY = img.height - fontSize - padding;
+                    const rectWidth = textWidth + padding * 1.5;
+                    const rectHeight = fontSize + padding;
+                    
+                    // خلفية شفافة سوداء لضمان وضوح النص
+                    ctx.fillStyle = "rgba(0,0,0,0.6)";
+                    ctx.fillRect(rectX - 5, rectY - 5, rectWidth + 10, rectHeight + 10);
+                    
+                    // النص باللون الأبيض
+                    ctx.fillStyle = "white";
+                    ctx.font = `${fontSize}px 'Segoe UI', Arial`;
+                    ctx.textAlign = "right";
+                    ctx.fillText(dateTimeStr, img.width - padding - 10, img.height - padding);
+                    
+                    // تحويل canvas إلى Blob
+                    canvas.toBlob(blob => {
+                        if (blob) {
+                            // إنشاء ملف جديد بنفس النوع (مع الاحتفاظ بنوع MIME)
+                            const newFile = new File([blob], file.name, { type: file.type });
+                            resolve(newFile);
+                        } else {
+                            reject(new Error("فشل إنشاء blob للصورة المعدلة"));
+                        }
+                    }, file.type);
+                };
+                img.onerror = reject;
+                img.src = e.target.result;
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+    }
+
+    // --- معاينة الصور (بدون تعديل للمعاينة، تبقى الصورة الأصلية) ---
+    function setupImagePreview(fileInputId, previewId) {
+        const input = document.getElementById(fileInputId);
+        const previewDiv = document.getElementById(previewId);
+        input.addEventListener('change', function(e) {
+            previewDiv.innerHTML = '';
+            if (e.target.files && e.target.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(ev) {
+                    const img = document.createElement('img');
+                    img.src = ev.target.result;
+                    img.className = 'preview-img';
+                    previewDiv.appendChild(img);
+                };
+                reader.readAsDataURL(e.target.files[0]);
+            }
+        });
+    }
+    setupImagePreview('meterPhoto', 'previewMeter');
+    setupImagePreview('boxInsidePhoto', 'previewBoxInside');
+    setupImagePreview('boxOutsidePhoto', 'previewBoxOutside');
+
+    // --- الحقول الديناميكية ---
+    function updateDynamicFields() {
+        const checkboxes = document.querySelectorAll('#tasksCheckboxes input:checked');
+        const selectedTasks = Array.from(checkboxes).map(cb => cb.value);
+        const container = document.getElementById('dynamicTasksContainer');
+        container.innerHTML = '';
+        for (let task of selectedTasks) {
+            const taskDiv = document.createElement('div');
+            taskDiv.className = 'task-dynamic-fields';
+            taskDiv.innerHTML = `<h3>📌 ${task}</h3>`;
+            switch(task) {
+                case 'استبدال عداد':
+                    taskDiv.innerHTML += `
+                        <label>📏 حجم العداد الجديد</label><input type="text" class="newMeterSize" placeholder="مثال: 25mm">
+                        <label>🔢 قراءة العداد القديم</label><input type="number" class="oldReading" placeholder="القراءة القديمة">
+                        <div class="image-group"><label>🔄 صورة العداد الجديد مع القديم</label><input type="file" accept="image/*" class="newOldMeterPhoto"><div class="image-preview"></div></div>
+                    `;
+                    break;
+                case 'استبدال محبس':
+                    taskDiv.innerHTML += `
+                        <div class="image-group"><label>🚰 صورة المحبس قبل</label><input type="file" accept="image/*" class="valveBeforePhoto"><div class="image-preview"></div></div>
+                        <div class="image-group"><label>🚰 صورة المحبس بعد</label><input type="file" accept="image/*" class="valveAfterPhoto"><div class="image-preview"></div></div>
+                    `;
+                    break;
+                case 'استبدال صندوق':
+                    taskDiv.innerHTML += `
+                        <div class="image-group"><label>📦 صورة الصندوق قبل</label><input type="file" accept="image/*" class="boxBeforePhoto"><div class="image-preview"></div></div>
+                        <div class="image-group"><label>📦 صورة الصندوق بعد</label><input type="file" accept="image/*" class="boxAfterPhoto"><div class="image-preview"></div></div>
+                    `;
+                    break;
+                case 'استبدال قائم':
+                    taskDiv.innerHTML += `
+                        <div class="image-group"><label>📏 صورة القائم قبل</label><input type="file" accept="image/*" class="poleBeforePhoto"><div class="image-preview"></div></div>
+                        <div class="image-group"><label>📏 صورة القائم بعد</label><input type="file" accept="image/*" class="poleAfterPhoto"><div class="image-preview"></div></div>
+                    `;
+                    break;
+                case 'فحص عداد':
+                    taskDiv.innerHTML += `
+                        <div class="image-group"><label>🔍 صورة العداد قبل الفحص</label><input type="file" accept="image/*" class="meterBeforeCheck"><div class="image-preview"></div></div>
+                        <div class="image-group"><label>✅ صورة العداد بعد الفحص</label><input type="file" accept="image/*" class="meterAfterCheck"><div class="image-preview"></div></div>
+                    `;
+                    break;
+                default:
+                    taskDiv.innerHTML += `<div class="small-note">لا توجد صور إضافية لهذه المهمة.</div>`;
+            }
+            container.appendChild(taskDiv);
+        }
+        attachDynamicPreviews();
+    }
+    
+    function attachDynamicPreviews() {
+        const allFileInputs = document.querySelectorAll('#dynamicTasksContainer input[type="file"]');
+        allFileInputs.forEach(input => {
+            const previewDiv = input.parentElement.querySelector('.image-preview');
+            if (previewDiv) {
+                input.addEventListener('change', function(e) {
+                    previewDiv.innerHTML = '';
+                    if (e.target.files && e.target.files[0]) {
+                        const reader = new FileReader();
+                        reader.onload = ev => {
+                            const img = document.createElement('img');
+                            img.src = ev.target.result;
+                            img.className = 'preview-img';
+                            previewDiv.appendChild(img);
+                        };
+                        reader.readAsDataURL(e.target.files[0]);
+                    }
+                });
+            }
+        });
+    }
+    
+    const taskCheckboxes = document.querySelectorAll('#tasksCheckboxes input');
+    taskCheckboxes.forEach(cb => cb.addEventListener('change', updateDynamicFields));
+    updateDynamicFields();
+
+    // --- الموقع ---
+    document.getElementById('getLocationBtn').addEventListener('click', () => {
+        if (!navigator.geolocation) {
+            alert("المتصفح لا يدعم تحديد الموقع");
+            return;
+        }
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                currentLat = pos.coords.latitude;
+                currentLng = pos.coords.longitude;
+                currentAccuracy = pos.coords.accuracy;
+                const infoDiv = document.getElementById('locationInfo');
+                if (currentAccuracy <= 5) {
+                    infoDiv.innerHTML = `✅ تم تحديد الموقع بدقة ${currentAccuracy.toFixed(1)} متر (أقل من 5م)<br> خط العرض: ${currentLat} , خط الطول: ${currentLng}`;
+                } else {
+                    infoDiv.innerHTML = `⚠️ دقة الموقع ${currentAccuracy.toFixed(1)} متر (يجب أن تكون أقل من 5 متر)<br> ${currentLat}, ${currentLng}`;
+                }
+            },
+            (err) => alert("خطأ: "+err.message),
+            { enableHighAccuracy: true, timeout: 15000 }
+        );
+    });
+
+    // --- رفع الصورة مع إضافة التاريخ والوقت ---
+    async function uploadImageWithTimestamp(file) {
+        if (!file) return "";
+        try {
+            const stampedFile = await addTimestampToImage(file);
+            const formData = new FormData();
+            formData.append('image', stampedFile);
+            formData.append('key', IMGBB_API_KEY);
+            const response = await fetch('https://api.imgbb.com/1/upload', { method: 'POST', body: formData });
+            const data = await response.json();
+            if (data.success) return data.data.url;
+            else throw new Error(data.error?.message);
+        } catch(e) {
+            console.error(e);
+            return "error";
+        }
+    }
+
+    async function uploadAllImages() {
+        const imageUrls = {};
+        const staticIds = ['meterPhoto', 'boxInsidePhoto', 'boxOutsidePhoto'];
+        for (let id of staticIds) {
+            const inputEl = document.getElementById(id);
+            if (inputEl?.files?.length) {
+                imageUrls[id] = await uploadImageWithTimestamp(inputEl.files[0]);
+            } else imageUrls[id] = "";
+        }
+        const dynamicInputs = document.querySelectorAll('#dynamicTasksContainer input[type="file"]');
+        for (let input of dynamicInputs) {
+            const className = input.className;
+            if (input.files?.length) {
+                imageUrls[className] = await uploadImageWithTimestamp(input.files[0]);
+            } else imageUrls[className] = "";
+        }
+        return imageUrls;
+    }
+
+    function getDynamicTextData() {
+        const data = {};
+        const newMeterSizeInput = document.querySelector('.newMeterSize');
+        if (newMeterSizeInput) data.newMeterSize = newMeterSizeInput.value;
+        const oldReadingInput = document.querySelector('.oldReading');
+        if (oldReadingInput) data.oldReading = oldReadingInput.value;
+        return data;
+    }
+
+    async function sendToGoogleSheets(formDataObj, imageUrls, locationData, selectedTasks) {
+        const payload = {
+            ...formDataObj,
+            selectedTasks: selectedTasks.join(', '),
+            ...imageUrls,
+            latitude: locationData.lat,
+            longitude: locationData.lng,
+            accuracy: locationData.accuracy,
+            timestamp: new Date().toISOString()
+        };
+        await fetch(GOOGLE_SHEET_WEBAPP_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+    }
+
+    // --- إرسال النموذج ---
+    document.getElementById('mainForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const selectedTasks = Array.from(document.querySelectorAll('#tasksCheckboxes input:checked')).map(cb => cb.value);
+        if (selectedTasks.length === 0) { alert("اختر مهمة"); return; }
+        if (!currentLat || !currentLng) { alert("حدد الموقع أولاً"); return; }
+        if (currentAccuracy > 5) { alert(`الدقة ${currentAccuracy} متر يجب أن تكون أقل من 5`); return; }
+        const meterNumber = document.getElementById('meterNumber').value.trim();
+        const workDate = document.getElementById('workDate').value;
+        const technician = document.getElementById('technician').value;
+        const attachments = document.getElementById('attachments').value;
+        if (!meterNumber || !workDate || !technician) { alert("املأ الحقول الأساسية"); return; }
+        
+        const dynamicText = getDynamicTextData();
+        const formData = { meterNumber, workDate, technician, attachments, newMeterSize: dynamicText.newMeterSize || '', oldReading: dynamicText.oldReading || '' };
+        
+        const loadingDiv = document.getElementById('loadingOverlay');
+        loadingDiv.classList.remove('hidden');
+        try {
+            const imageUrls = await uploadAllImages();
+            await sendToGoogleSheets(formData, imageUrls, { lat: currentLat, lng: currentLng, accuracy: currentAccuracy }, selectedTasks);
+            alert("✅ تم الحفظ في جوجل شيت!");
+            document.getElementById('mainForm').reset();
+            document.getElementById('workDate').valueAsDate = new Date();
+            document.getElementById('locationInfo').innerHTML = "لم يتم تحديد الموقع بعد";
+            currentLat = null; currentLng = null;
+            document.querySelectorAll('.image-preview').forEach(div => div.innerHTML = '');
+            updateDynamicFields();
+        } catch(err) { alert("خطأ: "+err.message); }
+        finally { loadingDiv.classList.add('hidden'); }
+    });
+
+    // --- تصدير PDF مع الصور التي تحمل التاريخ والوقت ---
+    // سنجمع الصور من المعاينات الأصلية ثم نضيف عليها الختم قبل إدراجها في PDF
+    async function getStampedImageSrc(fileInputId) {
+        const inputEl = document.getElementById(fileInputId);
+        if (inputEl?.files?.length) {
+            const stampedFile = await addTimestampToImage(inputEl.files[0]);
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = e => resolve(e.target.result);
+                reader.readAsDataURL(stampedFile);
+            });
+        }
+        return null;
+    }
+
+    async function collectStampedImages() {
+        const imagesData = [];
+        const staticIds = ['meterPhoto', 'boxInsidePhoto', 'boxOutsidePhoto'];
+        for (let id of staticIds) {
+            const src = await getStampedImageSrc(id);
+            if (src) imagesData.push({ label: getImageLabel(id), src });
+        }
+        const dynamicInputs = document.querySelectorAll('#dynamicTasksContainer input[type="file"]');
+        for (let input of dynamicInputs) {
+            if (input.files?.length) {
+                const stampedFile = await addTimestampToImage(input.files[0]);
+                const src = await new Promise(resolve => {
+                    const reader = new FileReader();
+                    reader.onload = e => resolve(e.target.result);
+                    reader.readAsDataURL(stampedFile);
+                });
+                let label = input.parentElement.querySelector('label')?.innerText || 'صورة إضافية';
+                imagesData.push({ label, src });
+            }
+        }
+        return imagesData;
+    }
+
+    async function exportToPDF() {
+        const meterNumber = document.getElementById('meterNumber').value.trim();
+        if (!meterNumber) { alert("أدخل رقم العداد أولاً"); return; }
+        const loadingDiv = document.getElementById('loadingOverlay');
+        loadingDiv.classList.remove('hidden');
+        try {
+            const selectedTasks = Array.from(document.querySelectorAll('#tasksCheckboxes input:checked')).map(cb => cb.value);
+            const technician = document.getElementById('technician').value;
+            const workDate = document.getElementById('workDate').value;
+            const attachments = document.getElementById('attachments').value;
+            const dynamicText = getDynamicTextData();
+            const locationHtml = currentLat ? `خط العرض: ${currentLat}<br>خط الطول: ${currentLng}<br>الدقة: ${currentAccuracy} متر` : "لم يتم تحديد الموقع";
+            
+            const images = await collectStampedImages();
+            
+            const summaryDiv = document.getElementById('pdfSummaryContainer');
+            summaryDiv.innerHTML = `
+                <div style="font-family: Arial, sans-serif; direction: rtl; padding: 20px;">
+                    <h2 style="color: #1e3c72;">تقرير أعمال العدادات (مع ختم زمني على الصور)</h2>
+                    <hr>
+                    <p><strong>رقم العداد:</strong> ${meterNumber}</p>
+                    <p><strong>تاريخ العمل:</strong> ${workDate}</p>
+                    <p><strong>المهام المختارة:</strong> ${selectedTasks.join('، ') || 'لا توجد'}</p>
+                    <p><strong>اسم الفني:</strong> ${technician || 'غير محدد'}</p>
+                    <p><strong>الأجزاء الملحقة:</strong> ${attachments || 'لا يوجد'}</p>
+                    ${dynamicText.newMeterSize ? `<p><strong>حجم العداد الجديد:</strong> ${dynamicText.newMeterSize}</p>` : ''}
+                    ${dynamicText.oldReading ? `<p><strong>قراءة العداد القديم:</strong> ${dynamicText.oldReading}</p>` : ''}
+                    <p><strong>الموقع:</strong><br>${locationHtml}</p>
+                    <hr>
+                    <h3>الصور (بحجم 10سم × 10سم مع التاريخ والوقت):</h3>
+                    <div class="images-row">
+                        ${images.map(img => `
+                            <div class="image-card">
+                                <strong>${img.label}</strong><br>
+                                <img class="pdf-image" src="${img.src}" style="width:378px; height:378px; object-fit:cover; border:1px solid #ccc;">
+                            </div>
+                        `).join('') || '<p>لا توجد صور مرفقة</p>'}
+                    </div>
+                    <hr>
+                    <p style="font-size:12px; color:gray;">تم التصدير بواسطة نظام تسجيل العدادات - ${new Date().toLocaleString()}</p>
+                </div>
+            `;
+            
+            const element = summaryDiv;
+            const canvas = await html2canvas(element, { scale: 2, backgroundColor: '#ffffff' });
+            const imgData = canvas.toDataURL('image/png');
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const imgWidth = 210;
+            const imgHeight = (canvas.height * imgWidth) / canvas.width;
+            pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+            pdf.save(`تقرير_العداد_${meterNumber}.pdf`);
+        } catch(err) { alert("خطأ في PDF: "+err.message); }
+        finally { loadingDiv.classList.add('hidden'); }
+    }
+    
+    function getImageLabel(id) {
+        const labels = { meterPhoto: 'صورة العداد', boxInsidePhoto: 'الصندوق من الداخل', boxOutsidePhoto: 'الصندوق من الخارج' };
+        return labels[id] || id;
+    }
+    
+    document.getElementById('exportPdfBtn').addEventListener('click', exportToPDF);
+</script>
+</body>
+</html>
